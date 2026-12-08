@@ -1,0 +1,8 @@
+# API keys for grammar_check.nvim (dotenv format)
+# Copy to ~/private/nvim-grammar-check-api-keys and run:
+#   chmod 600 ~/private/nvim-grammar-check-api-keys
+#
+# Uncomment and fill in the provider(s) you use:
+
+# GEMINI_API_KEY=AIza...
+# OPENROUTER_API_KEY=sk-or-v1-...

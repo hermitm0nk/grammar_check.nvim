@@ -1,0 +1,146 @@
+*grammar_check.txt*   On-demand LLM grammar checker for Neovim
+
+==============================================================================
+CONTENTS                                              *grammar_check-contents*
+
+  1. Overview ....................................... |grammar_check-overview|
+  2. Keymaps ......................................... |grammar_check-keymaps|
+  3. Commands ....................................... |grammar_check-commands|
+  4. Viewing & Reviewing Issues ....................... |grammar_check-review|
+  5. Configuration .................................... |grammar_check-config|
+  6. API Keys ........................................... |grammar_check-keys|
+
+==============================================================================
+1. OVERVIEW                                           *grammar_check-overview*
+                                                               *grammar_check*
+
+`grammar_check.nvim` checks grammar, spelling, punctuation, and clarity on
+demand using free-tier LLMs from OpenRouter and Google AI Studio.
+
+Findings are anchored with W3C-style `prefix`/`original`/`suffix` context
+quotes, tracked via live Neovim extmarks, and published to `vim.diagnostic`.
+
+==============================================================================
+2. KEYMAPS                                             *grammar_check-keymaps*
+
+Default keymaps (disable with `keymaps = false` or override via table):
+
+  Mode    Key           Action ~
+  Normal  `<leader>gc`  Check current paragraph (`:GrammarCheckParagraph`)
+  Visual  `<leader>gc`  Check visual selection (`:'<,'>GrammarCheck`)
+  Normal  `<leader>gC`  Check entire buffer (`:GrammarCheckBuffer`)
+  Normal  `<leader>gr`  Open interactive review float (`:GrammarReview`)
+  Normal  `<leader>ga`  Accept fix under cursor (`:GrammarAccept`)
+  Normal  `<leader>gs`  Skip/dismiss issue under cursor (`:GrammarSkip`)
+  Normal  `<leader>gx`  Clear all grammar diagnostics (`:GrammarClear`)
+  Normal  `]g` / `[g`   Jump to next / previous grammar issue
+
+Useful built-in Neovim keys:
+  `<C-w>d`              Open diagnostic hover float under cursor (move to close)
+  `u`                   Undo any accepted fix
+
+==============================================================================
+3. COMMANDS                                           *grammar_check-commands*
+
+                                                               *:GrammarCheck*
+:[range]GrammarCheck
+        Check the visual/line range, or the current paragraph if no range is
+        given.
+
+                                                      *:GrammarCheckParagraph*
+:GrammarCheckParagraph
+        Check the contiguous non-blank paragraph around the cursor.
+
+                                                         *:GrammarCheckBuffer*
+:GrammarCheckBuffer
+        Check the entire current buffer (up to `max_chars`).
+
+                                                              *:GrammarReview*
+:GrammarReview
+        Open the interactive floating review popup for the current buffer.
+
+                                                              *:GrammarAccept*
+:GrammarAccept
+        Apply the suggested fix for the issue under the cursor.
+
+                                                           *:GrammarAcceptAll*
+:GrammarAcceptAll
+        Apply all remaining `error`-severity fixes in the current buffer.
+
+                                                                *:GrammarEdit*
+:GrammarEdit
+        Prompt for a manual replacement for the issue under the cursor.
+
+                                                                *:GrammarSkip*
+:GrammarSkip
+        Dismiss the issue under the cursor without modifying buffer text.
+
+                                                               *:GrammarClear*
+:GrammarClear
+        Cancel any in-flight request and clear all grammar diagnostics.
+
+                                                            *:GrammarProvider*
+:GrammarProvider [gemini|openrouter]
+        Show or switch the active LLM provider at runtime.
+
+                                                               *:GrammarModel*
+:GrammarModel [model_id]
+        Show or switch the model ID for the active provider at runtime.
+
+==============================================================================
+4. VIEWING & REVIEWING ISSUES                           *grammar_check-review*
+
+Inspecting a single issue:
+  - Press `<C-w>d` on an underlined span to open Neovim's diagnostic float.
+  - Press `<leader>q` (or `:lua vim.diagnostic.setloclist()`) for a full list.
+
+Interactive review mode (`<leader>gr` / `:GrammarReview`):
+  Opens a diff float anchored near the active issue with single-key actions:
+
+    `a`          Accept suggested fix and advance
+    `e`          Enter a custom manual replacement (pre-filled) and advance
+    `s`          Skip/dismiss issue and advance
+    `n` / `p`    Navigate to next / previous issue without deciding
+    `A`          Accept all remaining `error`-severity issues
+    `q` / `<Esc>` Close review mode (unreviewed diagnostics remain)
+
+==============================================================================
+5. CONFIGURATION                                        *grammar_check-config*
+
+>lua
+  require("grammar_check").setup({
+    provider = "openrouter", -- "openrouter" | "gemini"
+    keys_file = "~/private/nvim-grammar-check-api-keys",
+    openrouter = {
+      api_key = nil,
+      bws_secret_id = nil,
+      model = "nvidia/nemotron-3.5-super-vl:free",
+      reasoning = { enabled = false },
+    },
+    gemini = {
+      api_key = nil,
+      bws_secret_id = nil,
+      model = "gemma-4-26b-a4b-it",
+    },
+    severity_filter = "all", -- "all" | "error"
+    auto_review = false,
+    timeout_ms = 30000,
+    max_retries = 2,
+    retry_base_ms = 1000,
+    max_chars = 32000,
+    keymaps = true,
+  })
+<
+
+==============================================================================
+6. API KEYS                                               *grammar_check-keys*
+
+Keys are resolved lazily on first use and cached in memory for the session:
+
+  1. `<provider>.api_key`       String or lazy `function()`
+  2. `<provider>.bws_secret_id` Bitwarden Secrets Manager UUID (`bws secret get`)
+  3. Environment variable       `OPENROUTER_API_KEY` or `GEMINI_API_KEY`
+  4. Dotenv `keys_file`         Default: `~/private/nvim-grammar-check-api-keys`
+
+==============================================================================
+vim:tw=78:ts=8:ft=help:norl:
