@@ -1,6 +1,6 @@
 # grammar_check.nvim
 
-On-demand, LLM-powered grammar and clarity checking for Neovim using free-tier models from **Google AI Studio** and **OpenRouter**.
+On-demand, LLM-powered grammar and clarity checking for Neovim using free-tier models from **Google AI Studio**, **Groq**, and **OpenRouter**.
 
 Pure Lua, zero external plugin dependencies, built on Neovim's native `vim.diagnostic`, extmarks, floating windows, and `vim.system`.
 
@@ -27,6 +27,7 @@ Triggering checks **on demand via hotkey** flips the trade-off:
 - `curl` in `PATH`
 - An API key for at least one provider:
   - `GEMINI_API_KEY` (Google AI Studio)
+  - `GROQ_API_KEY` (GroqCloud)
   - `OPENROUTER_API_KEY` (OpenRouter)
 
 ---
@@ -45,11 +46,16 @@ vim.pack.add {
 
 pcall(function()
   require("grammar_check").setup({
-    provider = "gemini", -- "gemini" | "openrouter"
+    provider = "gemini", -- "gemini" | "openrouter" | "groq"
     keys_file = "~/private/nvim-grammar-check-api-keys", -- dotenv format
     gemini = {
       bws_secret_id = nil, -- optional Bitwarden Secrets Manager UUID
       model = "gemini-2.5-flash-lite",
+    },
+    groq = {
+      bws_secret_id = nil, -- optional Bitwarden Secrets Manager UUID
+      model = "qwen/qwen3.8-27b",
+      reasoning_effort = "low", -- "low" | "medium" | "high" | false
     },
     openrouter = {
       bws_secret_id = nil, -- optional Bitwarden Secrets Manager UUID
@@ -78,13 +84,14 @@ ln -s /path/to/grammar_check.nvim \
 
 Keys are resolved lazily on the first check and cached in memory for the Neovim session (zero startup cost):
 
-1. `gemini.api_key` / `openrouter.api_key` — optional string or lazy `function()`.
-2. `gemini.bws_secret_id` / `openrouter.bws_secret_id` — fetches via `bws secret get <uuid>` on first use.
-3. Environment variable — `GEMINI_API_KEY` or `OPENROUTER_API_KEY` (e.g., via `bws run -- nvim` or your shell).
+1. `gemini.api_key` / `groq.api_key` / `openrouter.api_key` — optional string or lazy `function()`.
+2. `gemini.bws_secret_id` / `groq.bws_secret_id` / `openrouter.bws_secret_id` — fetches via `bws secret get <uuid>` on first use.
+3. Environment variable — `GEMINI_API_KEY`, `GROQ_API_KEY`, or `OPENROUTER_API_KEY` (e.g., via `bws run -- nvim` or your shell).
 4. Dotenv `keys_file` (default `~/private/nvim-grammar-check-api-keys`, `chmod 600`; see `api-keys.example`):
 
    ```bash
    GEMINI_API_KEY=AIza...
+   GROQ_API_KEY=gsk_...
    OPENROUTER_API_KEY=sk-or-v1-...
    ```
 
@@ -106,7 +113,7 @@ Keys are resolved lazily on the first check and cached in memory for the Neovim 
 | Normal | `<leader>gs` | `:GrammarSkip` | Dismiss issue under cursor |
 | Normal | `<leader>gx` | `:GrammarClear` | Clear all grammar diagnostics in buffer |
 | Normal | `]g` / `[g` | — | Jump to next / previous grammar issue |
-| — | — | `:GrammarProvider [gemini\|openrouter]` | Switch active provider at runtime |
+| — | — | `:GrammarProvider [gemini\|groq\|openrouter]` | Switch active provider at runtime |
 | — | — | `:GrammarModel [model_id]` | Switch active model at runtime |
 
 ### Viewing Errors & Suggestions Under Cursor
@@ -203,6 +210,7 @@ Once anchored, every issue is stored as a Neovim extmark (`end_row`, `end_col`) 
 ### Provider Adapters, Retries & Security
 
 - **Google AI Studio (`providers/gemini.lua`):** Calls `generateContent` with `generationConfig.responseMimeType = "application/json"`, `responseSchema` (with `propertyOrdering` so `original`/`suggestion` are generated before `prefix`/`suffix`), `temperature = 0`, `<text>`-delimited input, and skips `thought = true` reasoning parts from thinking-mode models (Gemma 4 / Gemini 2.5+).
+- **Groq (`providers/groq.lua`):** Calls `/openai/v1/chat/completions` with `response_format = { type = "json_schema", json_schema = { strict = true, ... } }`, `reasoning_effort = "low"` (to minimize thinking-token overhead on reasoning models), and `max_completion_tokens`.
 - **OpenRouter (`providers/openrouter.lua`):** Calls `/api/v1/chat/completions` with `response_format = { type = "json_schema", ... }`, plus a defensive fallback parser that strips markdown code fences if a `:free` model ignores `response_format`.
 - **Bounded retries (`providers/init.lua`):** Retries transient HTTP `429`/`502`/`503`/`504` and transient `curl` network errors (`28`/`52`/`56`) with exponential backoff (`max_retries = 2`, `retry_base_ms = 1000`), cancelling both active jobs and pending retry timers if you re-trigger or clear.
 - **No secret leakage in process lists:** API key headers are passed to `curl` only via stdin (`--config -`), never in command-line arguments or on disk.
@@ -222,6 +230,7 @@ lua/grammar_check/
 └── providers/
     ├── init.lua       # Async vim.system(curl) runner, retries & per-buffer job cancellation
     ├── gemini.lua     # Google AI Studio adapter (with thinking-part filtering)
+    ├── groq.lua       # GroqCloud adapter (strict JSON schema + reasoning_effort)
     └── openrouter.lua # OpenRouter adapter (with markdown-fence fallback)
 tests/
 └── run.lua            # Headless Neovim unit tests (`nvim --headless -u NONE -l tests/run.lua`)
@@ -231,4 +240,4 @@ tests/
 
 ## Privacy Note
 
-Free-tier endpoints on Google AI Studio and OpenRouter may log prompts and responses for model improvement. Because this plugin only sends text when you explicitly press a hotkey, avoid running it on buffers containing secrets or private data.
+Free-tier endpoints on Google AI Studio, Groq, and OpenRouter may log prompts and responses for model improvement. Because this plugin only sends text when you explicitly press a hotkey, avoid running it on buffers containing secrets or private data.

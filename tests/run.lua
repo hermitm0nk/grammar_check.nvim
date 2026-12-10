@@ -4,6 +4,7 @@ vim.opt.rtp:prepend(vim.fn.getcwd())
 local anchor = require("grammar_check.anchor")
 local config = require("grammar_check.config")
 local gemini = require("grammar_check.providers.gemini")
+local groq = require("grammar_check.providers.groq")
 local openrouter = require("grammar_check.providers.openrouter")
 local scope = require("grammar_check.scope")
 local store = require("grammar_check.store")
@@ -64,19 +65,24 @@ test("config: reads API keys from dotenv keys_file", function()
     "# comment line",
     'export GEMINI_API_KEY="gem-key-123"',
     "OPENROUTER_API_KEY=or-key-456 # trailing comment",
+    "GROQ_API_KEY=gsk-key-789",
   }, tmp)
 
   local prev_gem = vim.env.GEMINI_API_KEY
   local prev_or = vim.env.OPENROUTER_API_KEY
+  local prev_groq = vim.env.GROQ_API_KEY
   vim.env.GEMINI_API_KEY = nil
   vim.env.OPENROUTER_API_KEY = nil
+  vim.env.GROQ_API_KEY = nil
 
   config.setup({ keys_file = tmp })
   eq(config.resolve_api_key("gemini"), "gem-key-123")
   eq(config.resolve_api_key("openrouter"), "or-key-456")
+  eq(config.resolve_api_key("groq"), "gsk-key-789")
 
   vim.env.GEMINI_API_KEY = prev_gem
   vim.env.OPENROUTER_API_KEY = prev_or
+  vim.env.GROQ_API_KEY = prev_groq
   os.remove(tmp)
 end)
 
@@ -279,6 +285,47 @@ test("providers: parses Gemini and OpenRouter JSON responses + fenced fallback",
 
   local _, rate_err = openrouter.parse_response(429, '{"error":{"message":"Too many requests"}}')
   assert(rate_err and rate_err:find("429", 1, true))
+end)
+
+-- 8b. Providers: Groq request building & response parsing
+test("providers: builds Groq request (strict JSON schema + reasoning_effort) and parses responses", function()
+  config.setup({ provider = "groq", keys_file = false })
+  local ok_set = config.set_provider("groq")
+  eq(ok_set, true)
+
+  local pcfg = config.get().groq
+  local req = groq.build_request("She dont know.", "markdown", "gsk_test", pcfg)
+  eq(req.url, "https://api.groq.com/openai/v1/chat/completions")
+  eq(req.body.model, "qwen/qwen3.8-27b")
+  eq(req.body.reasoning_effort, "low")
+  eq(req.body.max_completion_tokens, 4096)
+  eq(req.body.response_format.type, "json_schema")
+  eq(req.body.response_format.json_schema.strict, true)
+
+  -- Explicitly disabling reasoning_effort omits the field
+  config.setup({ provider = "groq", keys_file = false, groq = { reasoning_effort = false } })
+  local req_no_reason = groq.build_request("Hello.", "text", "gsk_test", config.get().groq)
+  eq(req_no_reason.body.reasoning_effort, nil)
+
+  local groq_body = vim.json.encode({
+    choices = {
+      {
+        message = {
+          content = '{"issues":[{"prefix":"She ","original":"dont","suffix":" know.","suggestion":"don\'t","reason":"Missing apostrophe.","severity":"error"}]}',
+        },
+      },
+    },
+  })
+  local issues, err = groq.parse_response(200, groq_body)
+  eq(err, nil)
+  eq(#issues, 1)
+  eq(issues[1].suggestion, "don't")
+
+  local _, rate_err = groq.parse_response(429, '{"error":{"message":"Rate limit reached"}}')
+  assert(rate_err and rate_err:find("Groq rate limit hit (429)", 1, true))
+
+  local _, auth_err = groq.parse_response(401, '{"error":{"message":"Invalid API key"}}')
+  assert(auth_err and auth_err:find("Groq auth error (401)", 1, true))
 end)
 
 -- 9. Plugin setup smoke test

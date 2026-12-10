@@ -228,7 +228,7 @@ local function register_commands()
   end, {
     nargs = "?",
     complete = function()
-      return { "gemini", "openrouter" }
+      return { "gemini", "groq", "openrouter" }
     end,
     desc = "Show or switch grammar_check provider",
   })

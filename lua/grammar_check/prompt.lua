@@ -85,8 +85,8 @@ M.GEMINI_SCHEMA = {
   required = { "issues" },
 }
 
---- JSON Schema for OpenRouter `response_format.json_schema`.
-M.OPENROUTER_SCHEMA = {
+--- JSON Schema for OpenAI-compatible `response_format.json_schema` (OpenRouter, Groq).
+M.JSON_SCHEMA = {
   type = "object",
   additionalProperties = false,
   properties = {
@@ -129,5 +129,7 @@ M.OPENROUTER_SCHEMA = {
   },
   required = { "issues" },
 }
+
+M.OPENROUTER_SCHEMA = M.JSON_SCHEMA
 
 return M

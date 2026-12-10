@@ -15,7 +15,7 @@ CONTENTS                                              *grammar_check-contents*
                                                                *grammar_check*
 
 `grammar_check.nvim` checks grammar, spelling, punctuation, and clarity on
-demand using free-tier LLMs from OpenRouter and Google AI Studio.
+demand using free-tier LLMs from Google AI Studio, Groq, and OpenRouter.
 
 Findings are anchored with W3C-style `prefix`/`original`/`suffix` context
 quotes, tracked via live Neovim extmarks, and published to `vim.diagnostic`.
@@ -80,7 +80,7 @@ Useful built-in Neovim keys:
         Cancel any in-flight request and clear all grammar diagnostics.
 
                                                             *:GrammarProvider*
-:GrammarProvider [gemini|openrouter]
+:GrammarProvider [gemini|groq|openrouter]
         Show or switch the active LLM provider at runtime.
 
                                                                *:GrammarModel*
@@ -109,7 +109,7 @@ Interactive review mode (`<leader>gr` / `:GrammarReview`):
 
 >lua
   require("grammar_check").setup({
-    provider = "openrouter", -- "openrouter" | "gemini"
+    provider = "openrouter", -- "openrouter" | "gemini" | "groq"
     keys_file = "~/private/nvim-grammar-check-api-keys",
     openrouter = {
       api_key = nil,
@@ -121,6 +121,12 @@ Interactive review mode (`<leader>gr` / `:GrammarReview`):
       api_key = nil,
       bws_secret_id = nil,
       model = "gemma-4-26b-a4b-it",
+    },
+    groq = {
+      api_key = nil,
+      bws_secret_id = nil,
+      model = "qwen/qwen3.8-27b",
+      reasoning_effort = "low", -- "low" | "medium" | "high" | false
     },
     severity_filter = "all", -- "all" | "error"
     auto_review = false,
@@ -139,7 +145,7 @@ Keys are resolved lazily on first use and cached in memory for the session:
 
   1. `<provider>.api_key`       String or lazy `function()`
   2. `<provider>.bws_secret_id` Bitwarden Secrets Manager UUID (`bws secret get`)
-  3. Environment variable       `OPENROUTER_API_KEY` or `GEMINI_API_KEY`
+  3. Environment variable       `GEMINI_API_KEY`, `GROQ_API_KEY`, or `OPENROUTER_API_KEY`
   4. Dotenv `keys_file`         Default: `~/private/nvim-grammar-check-api-keys`
 
 ==============================================================================

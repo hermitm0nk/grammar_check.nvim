@@ -1,7 +1,7 @@
 local M = {}
 
 local DEFAULTS = {
-  provider = "gemini", -- "gemini" | "openrouter"
+  provider = "gemini", -- "gemini" | "openrouter" | "groq"
   keys_file = "~/private/nvim-grammar-check-api-keys", -- dotenv format (KEY=VALUE)
   gemini = {
     api_key = nil, -- optional string | fun():string?
@@ -24,6 +24,16 @@ local DEFAULTS = {
     max_tokens = 4096, -- leave headroom when reasoning is enabled
     reasoning = nil, -- e.g. { enabled = false } | { effort = "low" } | { max_tokens = 400 }
   },
+  groq = {
+    api_key = nil, -- optional string | fun():string?
+    bws_secret_id = nil, -- optional Bitwarden Secrets Manager UUID
+    model = "qwen/qwen3.8-27b",
+    base_url = "https://api.groq.com/openai/v1",
+    temperature = 0,
+    top_p = nil,
+    max_tokens = 4096,
+    reasoning_effort = "low", -- "low" | "medium" | "high" | false (omit for non-reasoning models)
+  },
   severity_filter = "all", -- "all" | "error"
   auto_review = false,
   timeout_ms = 30000,
@@ -36,6 +46,7 @@ local DEFAULTS = {
 local ENV_NAMES = {
   gemini = "GEMINI_API_KEY",
   openrouter = "OPENROUTER_API_KEY",
+  groq = "GROQ_API_KEY",
 }
 
 local state = vim.deepcopy(DEFAULTS)
@@ -139,8 +150,8 @@ function M.clear_key_cache()
 end
 
 function M.set_provider(provider)
-  if provider ~= "gemini" and provider ~= "openrouter" then
-    return false, "Invalid provider: " .. tostring(provider) .. " (expected 'gemini' or 'openrouter')"
+  if provider ~= "gemini" and provider ~= "openrouter" and provider ~= "groq" then
+    return false, "Invalid provider: " .. tostring(provider) .. " (expected 'gemini', 'openrouter', or 'groq')"
   end
   state.provider = provider
   return true
@@ -163,7 +174,7 @@ end
 ---   1. In-memory session cache
 ---   2. `api_key` (string or lazy function)
 ---   3. `bws_secret_id` (via `bws secret get <uuid>`)
----   4. Environment variable (`GEMINI_API_KEY` / `OPENROUTER_API_KEY`)
+---   4. Environment variable (`GEMINI_API_KEY` / `OPENROUTER_API_KEY` / `GROQ_API_KEY`)
 ---   5. Dotenv `keys_file` (default `~/private/nvim-grammar-check-api-keys`)
 ---@param provider string
 ---@return string?, string?

@@ -1,11 +1,13 @@
 local config = require("grammar_check.config")
 local gemini = require("grammar_check.providers.gemini")
+local groq = require("grammar_check.providers.groq")
 local openrouter = require("grammar_check.providers.openrouter")
 
 local M = {}
 
 local ADAPTERS = {
   gemini = gemini,
+  groq = groq,
   openrouter = openrouter,
 }
 
